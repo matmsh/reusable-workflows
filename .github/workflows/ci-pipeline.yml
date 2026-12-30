@@ -97,7 +97,7 @@ jobs:
 
       - name: Test secrets
         run: |
-          echo "DUMMY TOKEN=${{secrets.DUMMY_TOKEN }}
+          echo "DUMMY TOKEN=${{secrets.DUMMY_TOKEN }}"
 
 
 
