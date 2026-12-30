@@ -1,0 +1,123 @@
+# name will appear on the left og Actions web page
+name: CI Pipeline
+on: 
+  workflow_call:
+    secrets:
+      DUMMY_TOKEN:
+        required: true
+  
+
+jobs:
+  unit-tests:
+    name: Running unit tests 
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v6.1.0
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with: 
+          python-version: "3.13.18"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt 
+      - name: Run unit tests
+        run: | 
+          mkdir reports
+          # --cov=. Measure code coverage across the entire current directory
+          # -cov-report=xml Generates a coverage.xml in root directory.
+          # -cov-report=term-missing Prints a coverage summary table and list exact lines that were not executed in the tests 
+          pytest --junitxml=reports/unit-test-results.xml --cov=. --cov-report=xml --cov-report=term-missing -v 
+      - name: Upload code coverage report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: unit-test-report
+          path: reports/
+          
+  codeql:
+    # A job to use CodeQL to scan python code, and upload result to security tab.
+    # For GitHUb Free, CodeQL cannot upload results to security tan unless the repository is public.
+    name: CodeQL Security scan
+    runs-on: ubuntu-24.04
+    permissions: 
+      actions: read
+      contents: read
+      security-events: write # Required to upload the analysis results to security tab
+    strategy:
+      matrix:
+        language: [ 'python']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6.1.0
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+         category: "security"
+
+  build:
+    name: Build Docker image
+    runs-on: ubuntu-24.04
+    needs: [codeql]
+    if: success() # Only run if codeql is successful
+    # Map of step output to a job level output (available across jobs)
+    outputs:
+       # Reference IMAGE_TAG in GITHUT_OUTPUT in step with id var
+      image-tags: ${{steps.vars.outputs.IMAGE_TAG}}
+    steps: 
+      - name: Checkout code
+        uses: actions/checkout@v6.1.0
+      - name: Set up Docker buildx
+        uses: docker/setup-buildx-action@v4.4.1
+      - name: Generate Docker image
+        id: vars  # Id for this step to be referenced later
+        run: | 
+          # GITHUB_SHA::7 the first 7 charater of the git commit sha
+          IMAGE_TAG="${{ github.run_id }}-${GITHUB_SHA::7}"
+          echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_OUTPUT
+      - name: Build Docker image (without pushing it to remote repository)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          tags: matmsh:${{steps.vars.outputs.IMAGE_TAG }}
+          load: true  # Need this for the next step to save image to a file
+      - name: Save Docker image to a file
+        run: docker save matmsh:${{steps.vars.outputs.IMAGE_TAG }} -o learning_app.tar
+      - name: Upload Docker image artifact
+        uses: actions/upload-artifact@v5.0.0
+        with:
+          name: learning_app_image
+          path: learning_app.tar
+
+      - name: Test secrets
+        run: |
+          echo "DUMMY TOKEN=${{secrets.DUMMY_TOKEN }}
+
+
+
+        
+         
+
+
+
+          
+          
+
+
+
+        
+
+
+
+
+          
+
+
+
+        
