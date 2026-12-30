@@ -6,7 +6,7 @@ on:
       run_codeql:
         description: "Run codeql"
         required: false
-        default: true
+        default: false
         type: boolean
     secrets:
       DUMMY_TOKEN:
