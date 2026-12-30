@@ -2,6 +2,12 @@
 name: CI Pipeline
 on: 
   workflow_call:
+    inputs:
+      run_codeql:
+        description: "Run codeql"
+        required: false
+        default: true
+        type: boolean
     secrets:
       DUMMY_TOKEN:
         required: true
@@ -38,6 +44,7 @@ jobs:
   codeql:
     # A job to use CodeQL to scan python code, and upload result to security tab.
     # For GitHUb Free, CodeQL cannot upload results to security tan unless the repository is public.
+    if: ${{ inputs.run_codeql}}
     name: CodeQL Security scan
     runs-on: ubuntu-24.04
     permissions: 
@@ -60,10 +67,11 @@ jobs:
          category: "security"
 
   build:
+    if: ${{success() && inputs.run_codeql }}
     name: Build Docker image
     runs-on: ubuntu-24.04
-    needs: [codeql]
-    if: success() # Only run if codeql is successful
+    # Node that codeql might be skipped !
+    needs: [unit-tests, codeql]
     # Map of step output to a job level output (available across jobs)
     outputs:
        # Reference IMAGE_TAG in GITHUT_OUTPUT in step with id var
